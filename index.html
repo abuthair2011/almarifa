@@ -1,0 +1,3077 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>رحلة المعرفة - عالم تعليمي تفاعلي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+      50% { box-shadow: 0 0 30px rgba(59, 130, 246, 0.8); }
+    }
+    
+    @keyframes slide-in {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    
+    .float-animation {
+      animation: float 3s ease-in-out infinite;
+    }
+    
+    .pulse-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    .slide-in {
+      animation: slide-in 0.5s ease-out;
+    }
+    
+    .island-card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .island-card:hover {
+      transform: translateY(-5px) scale(1.02);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+    
+    .skill-button {
+      transition: all 0.3s ease;
+    }
+    
+    .skill-button:hover:not(:disabled) {
+      transform: scale(1.05);
+    }
+    
+    .star-icon {
+      filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.8));
+    }
+    
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      animation: slide-in 0.3s ease-out;
+    }
+    
+    .collapsible-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    
+    .collapsible-content.open {
+      max-height: 2000px;
+    }
+  </style>
+</head>
+<body class="h-full w-full overflow-auto">
+  <div id="app" class="h-full w-full"></div>
+  <div id="toast-container"></div>
+  
+  <script>
+    const defaultConfig = {
+      background_color: "#1e293b",
+      card_surface_color: "#334155",
+      text_color: "#f8fafc",
+      primary_action_color: "#3b82f6",
+      secondary_action_color: "#8b5cf6",
+      font_family: "Cairo",
+      font_size: 16,
+      game_title: "رحلة المعرفة",
+      game_subtitle: "استكشف عالم التعلم المثير",
+      guide_name: "نور",
+      welcome_message: "مرحباً بك يا مستكشف المعرفة!"
+    };
+
+    let currentUser = null;
+    let currentScreen = 'login';
+    let allData = [];
+    let users = [];
+    let questions = [];
+    let teacherCodes = [];
+    let gameState = {
+      selectedGrade: '',
+      selectedSemester: '',
+      currentIsland: 'semester1',
+      unlockedCities: ['math'],
+      completedSkills: [],
+      currentQuestionIndex: 0,
+      currentQuestions: [],
+      correctAnswers: 0,
+      selectedAnswer: null,
+      currentCastle: '',
+      currentUnit: '',
+      selectedCity: '',
+      selectedStudentId: ''
+    };
+
+    const islands = {
+      semester1: {
+        name: 'الفصل الدراسي الأول',
+        theme: '🍂 خريف المعرفة',
+        color: '#f59e0b',
+        cities: [
+          { id: 'math', name: 'مدينة الرياضيات', emoji: '🔢', locked: false },
+          { id: 'science', name: 'مدينة العلوم', emoji: '🔬', locked: true },
+          { id: 'arabic', name: 'مدينة لغتي', emoji: '📚', locked: true }
+        ]
+      },
+      semester2: {
+        name: 'الفصل الدراسي الثاني',
+        theme: '🌸 ربيع الإبداع',
+        color: '#10b981',
+        cities: [
+          { id: 'math2', name: 'مدينة الرياضيات', emoji: '🔢', locked: true },
+          { id: 'science2', name: 'مدينة العلوم', emoji: '🔬', locked: true },
+          { id: 'arabic2', name: 'مدينة لغتي', emoji: '📚', locked: true }
+        ]
+      }
+    };
+
+    const skills = {
+      math: {
+        grade3: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: القيمة المنزلية', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'الآحاد والعشرات والمئات',
+              'القيمة المنزلية ضمن الألوف',
+              'القيمة المنزلية ضمن عشرات الألوف',
+              'مقارنة الأعداد',
+              'ترتيب الأعداد',
+              'التقريب إلى أقرب عشرة ومئة وألف'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: الجمع', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'خصائص الجمع',
+              'تقدير نواتج الجمع',
+              'الجمع بإعادة التجميع',
+              'جمع الأعداد المكونة من ثلاثة أرقام'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الطرح', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'طرح الأعداد المكونة من رقمين',
+              'تقدير نواتج الطرح',
+              'طرح الأعداد المكونة من ثلاثة أرقام مع إعادة التجميع',
+              'الطرح مع وجود الأصفار'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: الضرب 1', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'مفهوم الضرب',
+              'الشبكات وعملية الضرب',
+              'الضرب في 2، 5، 10',
+              'خاصية التبدال'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: الضرب 2', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'الضرب في 3، 4، 6',
+              'الضرب في 7، 8، 9',
+              'خاصية التوزيع'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: القسمة 1', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'مفهوم القسمة',
+              'علاقة القسمة بالطرح والضرب',
+              'القسمة على 2، 5، 10'
+            ]
+          },
+          { 
+            id: 'unit7', 
+            name: 'القلعة 7: القسمة 2', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'القسمة على 3، 4، 6',
+              'القسمة على 7، 8، 9'
+            ]
+          },
+          { 
+            id: 'unit8', 
+            name: 'القلعة 8: القياس', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'وحدات الطول المترية',
+              'تقدير الحجم',
+              'الوقت',
+              'قياس السعة والكتلة'
+            ]
+          },
+          { 
+            id: 'unit9', 
+            name: 'القلعة 9: الأشكال الهندسية', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'المجسمات',
+              'الأشكال المستوية',
+              'المثلث والزوايا',
+              'المساحة والمحيط'
+            ]
+          },
+          { 
+            id: 'unit10', 
+            name: 'القلعة 10: الكسور', 
+            level: 6, 
+            points: 350,
+            lessons: [
+              'كسر الوحدة',
+              'الكسور كأجزاء من الكل',
+              'الكسور على خط الأعداد',
+              'الكسور المتكافئة',
+              'مقارنة الكسور'
+            ]
+          }
+        ],
+        grade6: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: الأعداد الصحيحة', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'الأعداد الصحيحة والقيمة المطلقة',
+              'مقارنة الأعداد الصحيحة وترتيبها',
+              'المستوى الإحداثي',
+              'جمع الأعداد الصحيحة',
+              'طرح الأعداد الصحيحة',
+              'ضرب الأعداد الصحيحة وقسمتها'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: الكسور الاعتيادية', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'تبسيط الكسور الاعتيادية',
+              'الأعداد الكسرية',
+              'جمع الكسور وطرحها',
+              'ضرب الكسور',
+              'قسمة الكسور'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الكسور العشرية', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'تمثيل الكسور العشرية',
+              'مقارنة الكسور العشرية وترتيبها',
+              'جمع الكسور العشرية وطرحها',
+              'ضرب الكسور العشرية',
+              'قسمة الكسور العشرية'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: النسبة والتناسب', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'النسبة والمعدل',
+              'جداول النسب',
+              'حل التناسب',
+              'مقياس الرسم'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: النسبة المئوية', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'النسبة المئوية من عدد',
+              'تقدير النسبة المئوية',
+              'استراتيجية حل المسألة',
+              'التناسب المئوي'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: الإحصاء والاحتمال', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'التمثيل بالنقاط',
+              'مقاييس النزعة المركزية',
+              'مقاييس التشتت',
+              'التمثيل بالصندوق وطرفيه',
+              'الاحتمال'
+            ]
+          },
+          { 
+            id: 'unit7', 
+            name: 'القلعة 7: الهندسة', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'محيط الدائرة',
+              'مساحة الدائرة',
+              'مساحة أشكال مركبة',
+              'الأشكال الثلاثية الأبعاد',
+              'حجم المنشور والأسطوانة'
+            ]
+          },
+          { 
+            id: 'unit8', 
+            name: 'القلعة 8: القياس', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'التحويل بين الوحدات المترية',
+              'التحويل بين الوحدات الإنجليزية',
+              'المساحة والمحيط',
+              'الحجم والسعة'
+            ]
+          },
+          { 
+            id: 'unit9', 
+            name: 'القلعة 9: المعادلات والمتباينات', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'كتابة العبارات الجبرية والمعادلات',
+              'معادلات الجمع والطرح',
+              'معادلات الضرب',
+              'حل المتباينات بالجمع والطرح'
+            ]
+          }
+        ],
+        grade9: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: المعادلات الخطية', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'حل المعادلات ذات الخطوة الواحدة',
+              'حل المعادلات متعددة الخطوات',
+              'حل المعادلات التي تحتوي متغيرات في طرفيها',
+              'حل المعادلات التي تحتوي القيمة المطلقة'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: العلاقات والدوال الخطية', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'العلاقات',
+              'الدوال',
+              'تمثيل المعادلات الخطية بيانياً',
+              'حل المعادلات الخطية بيانياً',
+              'معدل التغير والميل'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الدوال الخطية', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'تمثيل المعادلات بصيغة الميل والمقطع',
+              'كتابة المعادلات بصيغة الميل والمقطع',
+              'كتابة المعادلات بصيغة الميل ونقطة',
+              'المستقيمات المتوازية والمتعامدة',
+              'المتتابعات الحسابية'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: المتباينات الخطية', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'حل المتباينات بالجمع أو الطرح',
+              'حل المتباينات بالضرب أو القسمة',
+              'حل المتباينات متعددة الخطوات',
+              'حل المتباينات المركبة',
+              'حل المتباينات التي تتضمن القيمة المطلقة'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: أنظمة المعادلات الخطية', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'حل أنظمة المعادلات بيانياً',
+              'حل أنظمة المعادلات بالتعويض',
+              'حل أنظمة المعادلات بالحذف باستعمال الجمع والطرح',
+              'حل أنظمة المعادلات بالحذف باستعمال الضرب'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: كثيرات الحدود', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'ضرب وحيدات الحد',
+              'قسمة وحيدات الحد',
+              'كثيرات الحدود',
+              'جمع كثيرات الحدود وطرحها',
+              'ضرب كثيرات الحدود'
+            ]
+          },
+          { 
+            id: 'unit7', 
+            name: 'القلعة 7: التحليل والمعادلات التربيعية', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'تحليل وحيدات الحد',
+              'استعمال خاصية التوزيع',
+              'حل المعادلات التربيعية بالتحليل إلى عوامل',
+              'حل المعادلات التربيعية بيانياً'
+            ]
+          },
+          { 
+            id: 'unit8', 
+            name: 'القلعة 8: الدوال التربيعية', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'تمثيل الدوال التربيعية بيانياً',
+              'حل المعادلات التربيعية بإكمال المربع',
+              'حل المعادلات التربيعية باستعمال القانون العام',
+              'المميز'
+            ]
+          },
+          { 
+            id: 'unit9', 
+            name: 'القلعة 9: المعادلات الجذرية والمثلثات', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'تبسيط العبارات الجذرية',
+              'العمليات على العبارات الجذرية',
+              'المعادلات الجذرية',
+              'نظرية فيثاغورس',
+              'المسافة بين نقطتين'
+            ]
+          },
+          { 
+            id: 'unit10', 
+            name: 'القلعة 10: الإحصاء والاحتمالات', 
+            level: 6, 
+            points: 350,
+            lessons: [
+              'الدراسات المسحية والعينات',
+              'التمثيلات البيانية المضللة',
+              'مقاييس التشتت',
+              'الاحتمال والتوقعات',
+              'الحوادث المستقلة والحوادث غير المستقلة'
+            ]
+          }
+        ]
+      },
+      science: {
+        grade3: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: المخلوقات الحية', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'احتياجات المخلوقات الحية',
+              'النباتات وأجزاؤها',
+              'دورات حياة النباتات',
+              'دورات حياة الحيوانات'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: النظام البيئي', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'السلاسل الغذائية',
+              'التكيف',
+              'تغيرات النظام البيئي',
+              'حماية موارد البيئة'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الأرض ومواردها', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'الزلازل والبراكين',
+              'التجوية والتعرية',
+              'الصخور والمعادن',
+              'التربة'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: الطقس والمناخ', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'عناصر الطقس',
+              'تقلبات الطقس',
+              'دورة الماء',
+              'المناخ وفصول السنة'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: المادة', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'قياس المادة',
+              'حالات المادة',
+              'التغيرات الفيزيائية والكيميائية'
+            ]
+          }
+        ],
+        grade6: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: تنوع الحياة', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'نظرية الخلية',
+              'انقسام الخلايا',
+              'الوراثة والصفات'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: عمليات الحياة', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'عمليات الحياة في النباتات',
+              'عمليات الحياة في المخلوقات الدقيقة',
+              'الهضم والإخراج والتنفس والدوران',
+              'الحركة والإحساس'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الأنظمة البيئية', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'السلاسل والشبكات الغذائية وهرم الطاقة',
+              'مقارنة الأنظمة البيئية',
+              'التغيرات في الأنظمة البيئية',
+              'حماية الموارد'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: الفضاء', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'نظام الأرض والشمس',
+              'نظام الأرض والشمس والقمر',
+              'النظام الشمسي',
+              'النجوم والمجرات'
+            ]
+          }
+        ],
+        grade9: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: طبيعة العلم وتغيرات الأرض', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'أسلوب العلم',
+              'عمل العلم',
+              'الزلازل',
+              'البراكين',
+              'الصفائح الأرضية وعلاقتها بالزلازل والبراكين'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: كيمياء المادة', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'الخواص والتغيرات الفيزيائية',
+              'الخواص والتغيرات الكيميائية',
+              'الذرات والعناصر والجدول الدوري',
+              'الروابط والتفاعلات الكيميائية'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الخلايا', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'أنشطة في الخلية',
+              'البناء الضوئي والتنفس الخلوي',
+              'انقسام الخلايا',
+              'الوراثة والمادة الوراثية DNA'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: الحركة والقوة والآلات البسيطة', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'الحركة',
+              'قوانين نيوتن للحركة',
+              'الشغل والآلات البسيطة'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: الطاقة وتحولاتها', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'ما الطاقة',
+              'تحولات الطاقة وحفظها',
+              'الطاقة الحرارية ودرجة الحرارة'
+            ]
+          }
+        ]
+      },
+      arabic: {
+        grade3: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: التعامل مع الآخرين', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'عادل في الطائرة',
+              'التعاون',
+              'الإملاء والخط'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: منوعات', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'الرياض والملك الشجاع',
+              'مصايفنا',
+              'التراكيب اللغوية'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: أخلاق المسلم', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'الإيثار',
+              'الحياء',
+              'التواصل اللغوي'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: وسائل الاتصالات', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'الهاتف المحمول',
+              'الأقمار الصناعية',
+              'التعبير الكتابي'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: مكارم الأخلاق', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'عمر بن الخطاب والأسرة الفقيرة',
+              'أبو بكر الصديق',
+              'النصوص الشعرية'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: أحب العمل', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'العمل عبادة',
+              'ماهر والمهن',
+              'القراءة والاستيعاب'
+            ]
+          },
+          { 
+            id: 'unit7', 
+            name: 'القلعة 7: من علماء المسلمين', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'أبو الكيمياء جابر بن حيان',
+              'أمير الأطباء أبو بكر الرازي',
+              'المهارات النحوية'
+            ]
+          },
+          { 
+            id: 'unit8', 
+            name: 'القلعة 8: البحار والمحيطات', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'الأحياء البحرية',
+              'نظافة البحار والمحيطات',
+              'التعبير الشفهي'
+            ]
+          }
+        ],
+        grade6: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: قدوات ومثل عليا', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'سيدة نساء أهل الجنة',
+              'أبو بكر الصديق رضي الله عنه',
+              'المكتبة'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: الوعي القرائي', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'كتاب يتحدث عن نفسه',
+              'قصة قارئ الغابة',
+              'المذكرات اليومية'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: الوعي الصحي', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'المعلبات الغذائية',
+              'التسمم الغذائي',
+              'التوعية الصحية'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: منجزات عامة', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'تحية للشباب',
+              'المملكة العربية السعودية',
+              'الحلم والإنجاز'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: حقوق وواجبات', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'حقوق الطفولة',
+              'الواجبات الأسرية',
+              'رعاية المسنين'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: الثورة المعلوماتية', 
+            level: 5, 
+            points: 300,
+            lessons: [
+              'لغة الحاسوب',
+              'عالم الإنترنت',
+              'التواصل الاجتماعي'
+            ]
+          }
+        ],
+        grade9: [
+          { 
+            id: 'unit1', 
+            name: 'القلعة 1: حقوق وواجبات', 
+            level: 1, 
+            points: 100,
+            lessons: [
+              'وقضى ربك',
+              'فئات تكلؤها عين الشريعة',
+              'حقوق المرضى'
+            ]
+          },
+          { 
+            id: 'unit2', 
+            name: 'القلعة 2: أعلام معاصرون', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'سلمان الأمير الإنسان',
+              'أحمد الجاسر علامة الجزيرة',
+              'قافلة الرقيق'
+            ]
+          },
+          { 
+            id: 'unit3', 
+            name: 'القلعة 3: أمن الوطن', 
+            level: 2, 
+            points: 150,
+            lessons: [
+              'دور المواطن في الأمن',
+              'أمن الوطن',
+              'خطر الانحراف'
+            ]
+          },
+          { 
+            id: 'unit4', 
+            name: 'القلعة 4: قضايا العمل', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'الإسلام والعمل',
+              'عاطل يتطلع للعمل',
+              'رعاية ذوي المهن الضعيفة'
+            ]
+          },
+          { 
+            id: 'unit5', 
+            name: 'القلعة 5: سموم قاتلة', 
+            level: 3, 
+            points: 200,
+            lessons: [
+              'الخمر رجس من عمل الشيطان',
+              'من يكافح المخدرات',
+              'التدخين'
+            ]
+          },
+          { 
+            id: 'unit6', 
+            name: 'القلعة 6: الثورة المعلوماتية', 
+            level: 4, 
+            points: 250,
+            lessons: [
+              'محاورة مع الحاسب',
+              'العالم بين يديك',
+              'الضوابط الشرعية للمعلومات'
+            ]
+          }
+        ]
+      }
+    };
+
+    // نظام تخزين محلي
+    class LocalStorageSDK {
+      constructor() {
+        this.storageKey = 'knowledgeJourneyData';
+        this.init();
+      }
+      
+      init() {
+        const saved = localStorage.getItem(this.storageKey);
+        if (saved) {
+          try {
+            const data = JSON.parse(saved);
+            users = data.users || [];
+            questions = data.questions || [];
+            teacherCodes = data.teacherCodes || [];
+            allData = [...users, ...questions, ...teacherCodes];
+          } catch (e) {
+            console.log('بداية جديدة');
+          }
+        }
+        return Promise.resolve({ isOk: true });
+      }
+      
+      create(item) {
+        item.__backendId = 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        item.created_at = new Date().toISOString();
+        
+        if (item.user_id) {
+          users.push(item);
+        } else if (item.question_id) {
+          questions.push(item);
+        } else if (item.code_id) {
+          teacherCodes.push(item);
+        }
+        
+        this.saveToStorage();
+        return Promise.resolve({ isOk: true });
+      }
+      
+      update(updatedItem) {
+        let array;
+        if (updatedItem.user_id) array = users;
+        else if (updatedItem.question_id) array = questions;
+        else if (updatedItem.code_id) array = teacherCodes;
+        
+        if (array) {
+          const index = array.findIndex(item => item.__backendId === updatedItem.__backendId);
+          if (index !== -1) {
+            array[index] = { ...array[index], ...updatedItem };
+            this.saveToStorage();
+            return Promise.resolve({ isOk: true });
+          }
+        }
+        return Promise.resolve({ isOk: false });
+      }
+      
+      delete(itemToDelete) {
+        let array;
+        if (itemToDelete.user_id) array = users;
+        else if (itemToDelete.question_id) array = questions;
+        else if (itemToDelete.code_id) array = teacherCodes;
+        
+        if (array) {
+          const index = array.findIndex(item => item.__backendId === itemToDelete.__backendId);
+          if (index !== -1) {
+            array.splice(index, 1);
+            this.saveToStorage();
+            return Promise.resolve({ isOk: true });
+          }
+        }
+        return Promise.resolve({ isOk: false });
+      }
+      
+      saveToStorage() {
+        const data = {
+          users,
+          questions,
+          teacherCodes
+        };
+        localStorage.setItem(this.storageKey, JSON.stringify(data));
+        allData = [...users, ...questions, ...teacherCodes];
+      }
+    }
+
+    // تهيئة SDK
+    const dataHandler = {
+      onDataChanged(data) {
+        allData = data;
+        users = data.filter(item => item.user_id);
+        questions = data.filter(item => item.question_id);
+        teacherCodes = data.filter(item => item.code_id);
+        renderCurrentScreen();
+      }
+    };
+
+    async function init() {
+      window.dataSdk = new LocalStorageSDK();
+      await window.dataSdk.init();
+      
+      window.elementSdk = {
+        init: () => Promise.resolve({}),
+        setConfig: () => {},
+        config: defaultConfig,
+        onConfigChange: () => {}
+      };
+      
+      renderCurrentScreen();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const bgColor = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6';
+      const textColor = window.elementSdk?.config?.text_color || defaultConfig.text_color;
+      const baseFontSize = window.elementSdk?.config?.font_size || defaultConfig.font_size;
+      
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.style.backgroundColor = bgColor;
+      toast.style.color = textColor;
+      toast.style.fontSize = `${baseFontSize}px`;
+      toast.style.padding = '16px 24px';
+      toast.style.borderRadius = '12px';
+      toast.style.boxShadow = '0 10px 40px rgba(0,0,0,0.3)';
+      toast.style.fontWeight = 'bold';
+      toast.textContent = message;
+      
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+
+    function applyStyles() {
+      const baseFontSize = window.elementSdk?.config?.font_size || defaultConfig.font_size;
+      const customFont = window.elementSdk?.config?.font_family || defaultConfig.font_family;
+      const bgColor = window.elementSdk?.config?.background_color || defaultConfig.background_color;
+      const cardColor = window.elementSdk?.config?.card_surface_color || defaultConfig.card_surface_color;
+      const textColor = window.elementSdk?.config?.text_color || defaultConfig.text_color;
+      const primaryColor = window.elementSdk?.config?.primary_action_color || defaultConfig.primary_action_color;
+      const secondaryColor = window.elementSdk?.config?.secondary_action_color || defaultConfig.secondary_action_color;
+      
+      document.body.style.backgroundColor = bgColor;
+      document.body.style.color = textColor;
+      document.body.style.fontFamily = `${customFont}, Segoe UI, Roboto, sans-serif`;
+      document.body.style.fontSize = `${baseFontSize}px`;
+    }
+
+    function renderCurrentScreen() {
+      applyStyles();
+      const app = document.getElementById('app');
+      
+      const bgColor = window.elementSdk?.config?.background_color || defaultConfig.background_color;
+      const cardColor = window.elementSdk?.config?.card_surface_color || defaultConfig.card_surface_color;
+      const textColor = window.elementSdk?.config?.text_color || defaultConfig.text_color;
+      const primaryColor = window.elementSdk?.config?.primary_action_color || defaultConfig.primary_action_color;
+      const secondaryColor = window.elementSdk?.config?.secondary_action_color || defaultConfig.secondary_action_color;
+      const baseFontSize = window.elementSdk?.config?.font_size || defaultConfig.font_size;
+      const gameTitle = window.elementSdk?.config?.game_title || defaultConfig.game_title;
+      const gameSubtitle = window.elementSdk?.config?.game_subtitle || defaultConfig.game_subtitle;
+      const guideName = window.elementSdk?.config?.guide_name || defaultConfig.guide_name;
+      const welcomeMessage = window.elementSdk?.config?.welcome_message || defaultConfig.welcome_message;
+      
+      let content = '';
+      
+      // 1. شاشة تسجيل الدخول
+      if (currentScreen === 'login') {
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-md">
+              <div class="text-center mb-8 float-animation">
+                <div style="font-size: ${baseFontSize * 4}px;" class="mb-4">🏝️</div>
+                <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">${gameTitle}</h1>
+                <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="opacity-80">${gameSubtitle}</p>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 shadow-2xl">
+                <h2 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-6 text-center">تسجيل الدخول</h2>
+                
+                <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">اسم المستخدم</label>
+                    <input type="text" id="username" required
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent focus:border-opacity-50 outline-none"
+                      placeholder="أدخل اسم المستخدم">
+                  </div>
+                  
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">كلمة المرور</label>
+                    <input type="password" id="password" required
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent focus:border-opacity-50 outline-none"
+                      placeholder="أدخل كلمة المرور">
+                  </div>
+                  
+                  <button type="submit"
+                    style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                    class="w-full py-4 rounded-lg font-bold mt-6 hover:opacity-90 transition-all pulse-glow">
+                    تسجيل الدخول 🔐
+                  </button>
+                </form>
+                
+                <div class="mt-6 text-center">
+                  <button onclick="goToRegister()"
+                    style="color: ${primaryColor}; font-size: ${baseFontSize}px;"
+                    class="font-semibold hover:opacity-80 transition-all">
+                    ليس لديك حساب؟ سجل الآن ✨
+                  </button>
+                </div>
+                
+                <div class="mt-6 p-3 rounded-lg" style="background-color: rgba(255,255,255,0.1);">
+                  <p class="text-sm text-center font-semibold mb-2">💡 للحسابات الاختبارية:</p>
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <div class="text-center">
+                      <p class="font-bold">طالب</p>
+                      <p class="opacity-80">user / 123</p>
+                    </div>
+                    <div class="text-center">
+                      <p class="font-bold">معلم</p>
+                      <p class="opacity-80">teacher / 123</p>
+                    </div>
+                    <div class="text-center">
+                      <p class="font-bold">مشرف</p>
+                      <p class="opacity-80">admin / admin123</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 2. شاشة التسجيل
+      else if (currentScreen === 'register') {
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-md">
+              <div class="text-center mb-8 float-animation">
+                <div style="font-size: ${baseFontSize * 4}px;" class="mb-4">📝</div>
+                <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">إنشاء حساب جديد</h1>
+                <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="opacity-80">انضم إلى رحلة المعرفة</p>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 shadow-2xl">
+                <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الاسم الكامل</label>
+                    <input type="text" id="regFullName" required
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent outline-none"
+                      placeholder="أدخل اسمك الكامل">
+                  </div>
+                  
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">اسم المستخدم</label>
+                    <input type="text" id="regUsername" required
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent outline-none"
+                      placeholder="اختر اسم مستخدم">
+                  </div>
+                  
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">كلمة المرور</label>
+                    <input type="password" id="regPassword" required
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent outline-none"
+                      placeholder="أدخل كلمة مرور قوية">
+                  </div>
+                  
+                  <div>
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">نوع الحساب</label>
+                    <select id="regUserType" required onchange="toggleTeacherCode(this.value)"
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent outline-none">
+                      <option value="">اختر نوع الحساب</option>
+                      <option value="student">طالب 📚</option>
+                      <option value="teacher">معلم 👨‍🏫</option>
+                      <option value="parent">ولي أمر 👨‍👩‍👧</option>
+                    </select>
+                  </div>
+                  
+                  <div id="teacherCodeContainer" style="display: none;">
+                    <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">كود التفعيل للمعلم</label>
+                    <input type="text" id="regTeacherCode"
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full px-4 py-3 rounded-lg border-2 border-transparent outline-none"
+                      placeholder="أدخل كود التفعيل من الإدارة">
+                    <p style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-60 mt-1">
+                      ⚠️ يجب الحصول على كود التفعيل من المشرف
+                    </p>
+                  </div>
+                  
+                  <button type="submit"
+                    style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                    class="w-full py-4 rounded-lg font-bold mt-6 hover:opacity-90 transition-all pulse-glow">
+                    إنشاء الحساب ✨
+                  </button>
+                </form>
+                
+                <div class="mt-6 text-center">
+                  <button onclick="goToLogin()"
+                    style="color: ${primaryColor}; font-size: ${baseFontSize}px;"
+                    class="font-semibold hover:opacity-80 transition-all">
+                    لديك حساب؟ سجل دخول 🔐
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 3. شاشة اختيار الصف
+      else if (currentScreen === 'setup') {
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-2xl">
+              <div class="flex items-center justify-between mb-6">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold">${gameTitle}</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">مرحباً ${currentUser?.full_name || currentUser?.username}</p>
+                </div>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 shadow-2xl slide-in">
+                <div class="text-center mb-6">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-4">📚</div>
+                  <h2 style="font-size: ${baseFontSize * 1.75}px; color: ${textColor};" class="font-bold mb-2">اختر الصف الدراسي</h2>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">في أي صف أنت؟</p>
+                </div>
+                
+                <div class="space-y-4 mb-6">
+                  <button type="button" onclick="selectGradeAndContinue('grade3')"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                    class="w-full py-4 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent hover:border-opacity-50">
+                    📖 الصف الثالث الابتدائي
+                  </button>
+                  <button type="button" onclick="selectGradeAndContinue('grade6')"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                    class="w-full py-4 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent hover:border-opacity-50">
+                    📗 الصف السادس الابتدائي
+                  </button>
+                  <button type="button" onclick="selectGradeAndContinue('grade9')"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                    class="w-full py-4 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent hover:border-opacity-50">
+                    📘 الصف الثالث المتوسط
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 4. شاشة اختيار الفصل الدراسي
+      else if (currentScreen === 'semester') {
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-2xl">
+              <div class="flex items-center justify-between mb-6">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold">${gameTitle}</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">${currentUser?.full_name || currentUser?.username} - اختر الفصل الدراسي</p>
+                </div>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 shadow-2xl slide-in">
+                <div class="text-center mb-6">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-4">📅</div>
+                  <h2 style="font-size: ${baseFontSize * 1.75}px; color: ${textColor};" class="font-bold mb-2">اختر الفصل الدراسي</h2>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">أي فصل دراسي تريد؟</p>
+                </div>
+                
+                <div class="grid grid-cols-1 gap-4 mb-6">
+                  <button onclick="selectSemesterAndContinue('semester1')"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.25}px;"
+                    class="py-6 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent hover:border-opacity-50">
+                    <div style="font-size: ${baseFontSize * 3}px;" class="mb-2">🍂</div>
+                    <div>الفصل الدراسي الأول</div>
+                    <div style="font-size: ${baseFontSize * 0.875}px;" class="opacity-70 mt-1">خريف المعرفة</div>
+                  </button>
+                  
+                  <button onclick="selectSemesterAndContinue('semester2')"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.25}px;"
+                    class="py-6 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent hover:border-opacity-50">
+                    <div style="font-size: ${baseFontSize * 3}px;" class="mb-2">🌸</div>
+                    <div>الفصل الدراسي الثاني</div>
+                    <div style="font-size: ${baseFontSize * 0.875}px;" class="opacity-70 mt-1">ربيع الإبداع</div>
+                  </button>
+                </div>
+                
+                <button onclick="backToGrade()"
+                  style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="w-full py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  ⬅️ العودة للصفوف
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 5. شاشة اختيار المواد (المدن)
+      else if (currentScreen === 'subjects') {
+        const currentIslandData = islands[gameState.currentIsland];
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-4xl">
+              <div class="flex items-center justify-between mb-6">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold">${gameTitle}</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">${currentUser?.full_name || currentUser?.username} - اختر المادة الدراسية</p>
+                </div>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 shadow-2xl slide-in">
+                <div class="text-center mb-8">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-4 float-animation">
+                    ${currentIslandData.theme.split(' ')[0]}
+                  </div>
+                  <h2 style="font-size: ${baseFontSize * 1.75}px; color: ${textColor};" class="font-bold mb-2">${currentIslandData.name}</h2>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">اختر المادة الدراسية (المدينة)</p>
+                </div>
+                
+                <div class="grid md:grid-cols-3 gap-4 mb-6">
+                  ${currentIslandData.cities.map(city => {
+                    const cityQuestionsCount = questions.filter(q => q.city_id === city.id).length;
+                    return `
+                      <button onclick="${city.locked ? '' : `selectSubject('${city.id}')`}"
+                        ${city.locked ? 'disabled' : ''}
+                        style="background-color: ${city.locked ? bgColor : primaryColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                        class="skill-button p-6 rounded-xl font-semibold transition-all ${city.locked ? 'opacity-40 cursor-not-allowed' : 'hover:opacity-90'}">
+                        <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">${city.emoji}</div>
+                        <div style="font-size: ${baseFontSize * 1.125}px;" class="mb-2">${city.name}</div>
+                        ${city.locked ? `
+                          <div style="font-size: ${baseFontSize * 1.5}px;" class="mt-2">🔒</div>
+                        ` : `
+                          <div style="font-size: ${baseFontSize * 0.75}px;" class="opacity-70">${cityQuestionsCount} سؤال متاح</div>
+                        `}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+                
+                <button onclick="backToSemester()"
+                  style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="w-full py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  ⬅️ العودة للفصول
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 6. شاشة الوحدات (القلاع)
+      else if (currentScreen === 'castle') {
+        const castleId = gameState.currentCastle;
+        const gradeKey = gameState.selectedGrade || 'grade3';
+        const castleUnits = skills[castleId]?.[gradeKey] || [];
+        const castleQuestionsCount = questions.filter(q => q.city_id === castleId).length;
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-4xl mx-auto">
+              <div class="flex items-center justify-between mb-6">
+                <button onclick="backToSubjects()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  ⬅️ العودة للمواد
+                </button>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 mb-8 text-center">
+                <div style="font-size: ${baseFontSize * 4}px;" class="mb-4 float-animation">
+                  ${Object.values(islands).flatMap(i => i.cities).find(c => c.id === castleId)?.emoji || '🏛️'}
+                </div>
+                <h2 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-4">
+                  ${Object.values(islands).flatMap(i => i.cities).find(c => c.id === castleId)?.name || 'المدينة'}
+                </h2>
+                
+                <div style="background-color: ${bgColor};" class="rounded-xl p-4 inline-block mb-4">
+                  <div class="flex items-center gap-3">
+                    <div style="font-size: ${baseFontSize * 2}px;">🧙‍♂️</div>
+                    <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">
+                      ${guideName}: ${castleQuestionsCount > 0 ? 'اختر قلعة (وحدة دراسية) لتبدأ التعلم!' : 'لا توجد أسئلة متاحة حالياً'}
+                    </p>
+                  </div>
+                </div>
+                
+                ${castleQuestionsCount > 0 ? `
+                  <div style="background-color: ${primaryColor}20;" class="rounded-lg p-3 inline-block">
+                    <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};">📝 ${castleQuestionsCount} سؤال متاح</span>
+                  </div>
+                ` : `
+                  <div style="background-color: #ef444420;" class="rounded-lg p-3 inline-block">
+                    <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};">⚠️ اطلب من معلمك إضافة الأسئلة</span>
+                  </div>
+                `}
+              </div>
+              
+              <div class="grid md:grid-cols-2 gap-6">
+                ${castleUnits.map(unit => {
+                  const unitQuestionsCount = questions.filter(q => q.skill_id === unit.id && q.city_id === castleId).length;
+                  return `
+                    <div style="background-color: ${cardColor};" class="rounded-xl p-6 hover:opacity-90 transition-all ${unitQuestionsCount > 0 ? 'cursor-pointer' : 'opacity-60'}"
+                      onclick="${unitQuestionsCount > 0 ? `startUnit('${unit.id}')` : ''}">
+                      <div class="flex items-center justify-between mb-4">
+                        <h3 style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold">${unit.name}</h3>
+                        <div style="background-color: ${primaryColor};" class="px-3 py-1 rounded-full">
+                          <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="font-semibold">مستوى ${unit.level}</span>
+                        </div>
+                      </div>
+                      
+                      ${unit.lessons ? `
+                        <div style="background-color: ${bgColor};" class="rounded-lg p-3 mb-4 text-right">
+                          <div style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-70 mb-2 font-semibold">الدروس:</div>
+                          ${unit.lessons.slice(0, 3).map(lesson => `
+                            <div style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-60 mb-1">• ${lesson}</div>
+                          `).join('')}
+                          ${unit.lessons.length > 3 ? `<div style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-50 mt-1">و${unit.lessons.length - 3} دروس أخرى...</div>` : ''}
+                        </div>
+                      ` : ''}
+                      
+                      <div class="flex items-center gap-4 mb-4">
+                        <div class="flex-1" style="background-color: ${bgColor}; height: 8px; border-radius: 999px;">
+                          <div style="background-color: ${secondaryColor}; width: ${(gameState.completedSkills.includes(unit.id) ? 100 : 0)}%; height: 100%; border-radius: 999px;"></div>
+                        </div>
+                        <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};">${gameState.completedSkills.includes(unit.id) ? '✓' : '0%'}</span>
+                      </div>
+                      
+                      <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                          <span style="font-size: ${baseFontSize * 1.125}px;">🏆</span>
+                          <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="font-semibold">${unit.points} نقطة</span>
+                        </div>
+                        ${unitQuestionsCount > 0 ? `
+                          <button
+                            style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                            class="px-4 py-2 rounded-lg font-semibold hover:opacity-90">
+                            ${gameState.completedSkills.includes(unit.id) ? 'إعادة' : 'ابدأ'} 🎯 (${unitQuestionsCount})
+                          </button>
+                        ` : `
+                          <span style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-50">لا توجد أسئلة</span>
+                        `}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 7. شاشة الدرس
+      else if (currentScreen === 'lesson') {
+        const unitQuestions = questions.filter(q => q.skill_id === gameState.currentUnit && q.city_id === gameState.currentCastle);
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-3xl mx-auto">
+              <div class="flex items-center justify-between mb-6">
+                <button onclick="backToCastle()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  ⬅️ العودة للقلاع
+                </button>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 text-center slide-in">
+                <div style="font-size: ${baseFontSize * 4}px;" class="mb-6 float-animation">📖</div>
+                <h2 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-4">درس تعليمي</h2>
+                <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="mb-8 opacity-80">
+                  في هذا الدرس، سنتعلم أساسيات الوحدة بطريقة ممتعة وتفاعلية!
+                </p>
+                
+                <div style="background-color: ${bgColor};" class="rounded-xl p-6 mb-8 text-right">
+                  <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-4">💡 نقاط رئيسية:</h3>
+                  <ul style="font-size: ${baseFontSize}px; color: ${textColor};" class="space-y-3">
+                    <li class="flex items-start gap-3">
+                      <span style="color: ${secondaryColor};">✓</span>
+                      <span>فهم المفهوم الأساسي للمهارة</span>
+                    </li>
+                    <li class="flex items-start gap-3">
+                      <span style="color: ${secondaryColor};">✓</span>
+                      <span>تطبيق عملي من خلال أمثلة واقعية</span>
+                    </li>
+                    <li class="flex items-start gap-3">
+                      <span style="color: ${secondaryColor};">✓</span>
+                      <span>تقييم ذاتي لقياس الفهم</span>
+                    </li>
+                  </ul>
+                </div>
+                
+                <div style="background-color: ${primaryColor}20; border: 2px solid ${primaryColor};" class="rounded-xl p-4 mb-6">
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-bold">
+                    📝 ${unitQuestions.length} سؤال ينتظرك في هذا التحدي
+                  </p>
+                </div>
+                
+                <div class="flex gap-4">
+                  <button onclick="backToCastle()"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="flex-1 py-4 rounded-lg font-bold hover:opacity-80 transition-all">
+                    رجوع
+                  </button>
+                  <button onclick="startChallenge()"
+                    style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="flex-1 py-4 rounded-lg font-bold hover:opacity-90 transition-all pulse-glow">
+                    ابدأ التحدي 🎯
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 8. شاشة الأسئلة (التحدي)
+      else if (currentScreen === 'challenge') {
+        const currentQ = gameState.currentQuestions[gameState.currentQuestionIndex];
+        const progress = ((gameState.currentQuestionIndex + 1) / gameState.currentQuestions.length * 100).toFixed(0);
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-3xl mx-auto">
+              <div class="flex items-center justify-between mb-6 flex-wrap gap-4">
+                <div style="background-color: ${cardColor};" class="px-6 py-3 rounded-lg">
+                  <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">
+                    السؤال ${gameState.currentQuestionIndex + 1} من ${gameState.currentQuestions.length}
+                  </span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <div style="background-color: ${cardColor};" class="px-6 py-3 rounded-lg">
+                    <div class="flex items-center gap-2">
+                      <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">التقدم:</span>
+                      <span style="font-size: ${baseFontSize}px; color: ${primaryColor};" class="font-bold">${progress}%</span>
+                    </div>
+                  </div>
+                  <button onclick="logout()"
+                    style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                    تسجيل خروج ⬅️
+                  </button>
+                </div>
+              </div>
+              
+              <div style="background-color: ${cardColor}; height: 8px; border-radius: 999px;" class="mb-6">
+                <div style="background-color: ${primaryColor}; width: ${progress}%; height: 100%; border-radius: 999px; transition: width 0.3s ease;"></div>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 mb-6 slide-in">
+                <div class="flex items-center gap-3 mb-6">
+                  <div style="background-color: ${currentQ.difficulty_level === 'easy' ? '#10b981' : currentQ.difficulty_level === 'medium' ? '#f59e0b' : '#ef4444'};" 
+                    class="w-3 h-3 rounded-full"></div>
+                  <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">
+                    ${currentQ.difficulty_level === 'easy' ? 'سهل' : currentQ.difficulty_level === 'medium' ? 'متوسط' : 'صعب'}
+                  </span>
+                  <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">• ${currentQ.points_value} نقطة</span>
+                </div>
+                
+                <div class="text-center mb-8">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-4">🤔</div>
+                  <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold">${currentQ.question_text}</h3>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  ${[
+                    {key: 'A', text: currentQ.answer_a},
+                    {key: 'B', text: currentQ.answer_b},
+                    {key: 'C', text: currentQ.answer_c},
+                    {key: 'D', text: currentQ.answer_d}
+                  ].map((answer, idx) => `
+                    <button onclick="selectAnswer('${answer.key}')" id="answerBtn${answer.key}"
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                      class="py-6 px-4 rounded-xl font-bold hover:opacity-80 transition-all border-4 border-transparent text-right">
+                      <span class="inline-block ml-3">${answer.key}.</span>${answer.text}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              
+              ${currentQ.explanation ? `
+                <div style="background-color: ${cardColor};" class="rounded-xl p-4 mb-6" id="hintBox">
+                  <div class="flex items-start gap-3">
+                    <div style="font-size: ${baseFontSize * 1.5}px;">💡</div>
+                    <div>
+                      <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-bold mb-1">تلميح من ${guideName}:</div>
+                      <p style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-80">${currentQ.explanation}</p>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+              
+              <button onclick="submitAnswer()" id="submitAnswerBtn"
+                style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                class="w-full py-4 rounded-lg font-bold opacity-50 cursor-not-allowed transition-all"
+                disabled>
+                تأكيد الإجابة ✓
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 9. شاشة النتائج
+      else if (currentScreen === 'results') {
+        const percentage = (gameState.correctAnswers / gameState.currentQuestions.length * 100).toFixed(0);
+        const stars = percentage >= 90 ? 3 : percentage >= 70 ? 2 : percentage >= 50 ? 1 : 0;
+        const totalPoints = gameState.currentQuestions.reduce((sum, q) => sum + (q.points_value || 0), 0);
+        const earnedPoints = Math.round(totalPoints * (percentage / 100));
+        
+        content = `
+          <div class="flex items-center justify-center min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="w-full max-w-2xl">
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-8 text-center slide-in">
+                <div style="font-size: ${baseFontSize * 5}px;" class="mb-6 float-animation">
+                  ${percentage >= 70 ? '🎉' : percentage >= 50 ? '👏' : '💪'}
+                </div>
+                <h2 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-4">
+                  ${percentage >= 70 ? 'أحسنت!' : percentage >= 50 ? 'جيد!' : 'حاول مرة أخرى!'}
+                </h2>
+                <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="mb-8 opacity-80">
+                  ${percentage >= 70 ? 'لقد أتممت التحدي بنجاح!' : percentage >= 50 ? 'أداء جيد! يمكنك التحسين!' : 'لا تستسلم! حاول مرة أخرى!'}
+                </p>
+                
+                <div class="grid grid-cols-3 gap-4 mb-8">
+                  <div style="background-color: ${bgColor};" class="rounded-xl p-4">
+                    <div style="font-size: ${baseFontSize * 2}px;" class="mb-2">⭐</div>
+                    <div style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-1">${stars}</div>
+                    <div style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-80">نجوم</div>
+                  </div>
+                  <div style="background-color: ${bgColor};" class="rounded-xl p-4">
+                    <div style="font-size: ${baseFontSize * 2}px;" class="mb-2">🏆</div>
+                    <div style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-1">+${earnedPoints}</div>
+                    <div style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-80">نقطة</div>
+                  </div>
+                  <div style="background-color: ${bgColor};" class="rounded-xl p-4">
+                    <div style="font-size: ${baseFontSize * 2}px;" class="mb-2">✓</div>
+                    <div style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-1">${gameState.correctAnswers}/${gameState.currentQuestions.length}</div>
+                    <div style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-80">صحيحة</div>
+                  </div>
+                </div>
+                
+                <div style="background-color: ${bgColor};" class="rounded-xl p-6 mb-8 inline-block">
+                  <div style="font-size: ${baseFontSize * 3}px; color: ${primaryColor};" class="font-bold">${percentage}%</div>
+                  <div style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">نسبة النجاح</div>
+                </div>
+                
+                ${percentage >= 70 ? `
+                  <div style="background-color: ${primaryColor}20; border: 2px solid ${primaryColor};" class="rounded-xl p-6 mb-8">
+                    <div style="font-size: ${baseFontSize * 2.5}px;" class="mb-3">✅</div>
+                    <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold">تم إتمام القلعة بنجاح!</p>
+                  </div>
+                ` : ''}
+                
+                <div class="flex gap-4">
+                  <button onclick="backToCastle()"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="flex-1 py-4 rounded-lg font-bold hover:opacity-80 transition-all">
+                    القلاع
+                  </button>
+                  ${percentage < 70 ? `
+                    <button onclick="retryUnit()"
+                      style="background-color: ${secondaryColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="flex-1 py-4 rounded-lg font-bold hover:opacity-90 transition-all">
+                      إعادة المحاولة 🔄
+                    </button>
+                  ` : ''}
+                  <button onclick="backToSubjects()"
+                    style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="flex-1 py-4 rounded-lg font-bold hover:opacity-90 transition-all">
+                    المواد 🏛️
+                  </button>
+                </div>
+                
+                <div class="mt-6">
+                  <button onclick="logout()"
+                    style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="w-full py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                    تسجيل خروج ⬅️
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 10. لوحة تحكم المعلم
+      else if (currentScreen === 'admin') {
+        const castleQuestions = questions.filter(q => q.city_id === gameState.selectedCity);
+        const currentGrade = currentUser?.grade || 'grade3';
+        const castleUnits = gameState.selectedCity ? (skills[gameState.selectedCity]?.[currentGrade] || []) : [];
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-6xl mx-auto">
+              <div class="flex items-center justify-between mb-8 flex-wrap gap-4">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">لوحة تحكم المعلم 👨‍🏫</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">إدارة الأسئلة والمحتوى التعليمي</p>
+                </div>
+                <div class="flex gap-3">
+                  <select id="adminGradeSelect" onchange="changeAdminGrade(this.value)"
+                    style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="px-4 py-3 rounded-lg outline-none">
+                    <option value="grade3" ${currentUser?.grade === 'grade3' ? 'selected' : ''}>الصف الثالث</option>
+                    <option value="grade6" ${currentUser?.grade === 'grade6' ? 'selected' : ''}>الصف السادس</option>
+                    <option value="grade9" ${currentUser?.grade === 'grade9' ? 'selected' : ''}>الصف التاسع</option>
+                  </select>
+                  <button onclick="logout()"
+                    style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                    تسجيل خروج ⬅️
+                  </button>
+                </div>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                <h3 style="font-size: ${baseFontSize * 1.25}px; color: ${textColor};" class="font-bold mb-4">اختر المدينة لإضافة الأسئلة</h3>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  ${Object.values(islands).flatMap(island => island.cities).map(city => `
+                    <button onclick="selectCityForAdmin('${city.id}')" id="adminCityBtn${city.id}"
+                      style="background-color: ${bgColor}; color: ${textColor}; border-color: ${gameState.selectedCity === city.id ? primaryColor : 'transparent'}; font-size: ${baseFontSize}px;"
+                      class="p-4 rounded-xl font-semibold hover:opacity-80 transition-all border-2">
+                      <div style="font-size: ${baseFontSize * 2}px;" class="mb-2">${city.emoji}</div>
+                      <div>${city.name}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              
+              ${gameState.selectedCity ? `
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                  <div class="flex items-center justify-between mb-4">
+                    <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold">
+                      ➕ إضافة أسئلة - ${Object.values(islands).flatMap(i => i.cities).find(c => c.id === gameState.selectedCity)?.name}
+                    </h3>
+                    <button onclick="toggleBulkForm()" id="toggleBulkBtn"
+                      style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                      class="px-4 py-2 rounded-lg font-semibold hover:opacity-90 transition-all">
+                      📋 إضافة متعددة
+                    </button>
+                  </div>
+                  
+                  <div id="bulkFormContainer" class="collapsible-content mb-6">
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6">
+                      <h4 style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold mb-4">📝 إضافة أسئلة متعددة مرة واحدة</h4>
+                      <form id="bulkQuestionForm" onsubmit="processBulkQuestions(event)" class="space-y-4">
+                        <div>
+                          <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">اختر القلعة *</label>
+                          <select id="bulkUnitId" required
+                            style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                            class="w-full px-4 py-3 rounded-lg outline-none">
+                            <option value="">اختر القلعة</option>
+                            ${castleUnits.map(unit => `
+                              <option value="${unit.id}">${unit.name}</option>
+                            `).join('')}
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الصق الأسئلة بالتنسيق التالي:</label>
+                          <div style="background-color: ${cardColor};" class="rounded-lg p-3 mb-2">
+                            <pre style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-70 whitespace-pre-wrap">مثال مرن للترقيم:
+
+السؤال 1: ما ناتج 5 + 3 = ؟
+أ) 6
+ب) 7
+ج) 8
+د) 9
+الإجابة: ج
+
+س2 ما ناتج 10 - 4 = ؟
+أ) 4
+ب) 5
+ج) 6
+د) 7
+الإجابة: ج
+
+3- ما ناتج 7 × 2 = ؟
+A) 12
+B) 14
+C) 16
+D) 18
+الإجابة: B
+
+✨ الترقيم المدعوم:
+• "السؤال 1:" أو "السؤال:"
+• "س1:" أو "س:"
+• "1." أو "1-" أو "1:"
+• أي سطر ينتهي بـ "؟"
+
+النقاط (10) والمستوى تلقائي</pre>
+                          </div>
+                          <textarea id="bulkQuestionsText" required rows="8"
+                            style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                            class="w-full px-4 py-3 rounded-lg outline-none font-mono"
+                            placeholder="الصق الأسئلة هنا..."></textarea>
+                        </div>
+                        
+                        <button type="submit" id="processBulkBtn"
+                          style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                          class="w-full py-4 rounded-lg font-bold hover:opacity-90 transition-all">
+                          🔄 معالجة وإضافة الأسئلة
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                  
+                  <div id="singleFormContainer">
+                    <button onclick="toggleSingleForm()" id="toggleSingleBtn"
+                      style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                      class="w-full py-3 rounded-lg font-semibold hover:opacity-80 transition-all mb-4 flex items-center justify-between px-6">
+                      <span>➕ إضافة سؤال فردي</span>
+                      <span id="singleFormArrow">▼</span>
+                    </button>
+                    
+                    <div id="singleFormContent" class="collapsible-content">
+                      <form id="questionForm" onsubmit="addQuestion(event)" class="space-y-4">
+                        <div class="grid md:grid-cols-2 gap-4">
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">نص السؤال *</label>
+                            <input type="text" id="questionText" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="مثال: ما ناتج 5 + 3 = ؟">
+                          </div>
+                          
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">القلعة *</label>
+                            <select id="unitId" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none">
+                              <option value="">اختر القلعة</option>
+                              ${castleUnits.map(unit => `
+                                <option value="${unit.id}">${unit.name}</option>
+                              `).join('')}
+                            </select>
+                          </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-4">
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">مستوى الصعوبة *</label>
+                            <select id="difficultyLevel" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none">
+                              <option value="">اختر المستوى</option>
+                              <option value="easy">سهل 🟢</option>
+                              <option value="medium">متوسط 🟡</option>
+                              <option value="hard">صعب 🔴</option>
+                            </select>
+                          </div>
+                          
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">النقاط *</label>
+                            <input type="number" id="pointsValue" required min="10" max="500"
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="100" value="100">
+                          </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-4">
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الخيار أ *</label>
+                            <input type="text" id="answerA" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="الإجابة الأولى">
+                          </div>
+                          
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الخيار ب *</label>
+                            <input type="text" id="answerB" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="الإجابة الثانية">
+                          </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-4">
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الخيار ج *</label>
+                            <input type="text" id="answerC" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="الإجابة الثالثة">
+                          </div>
+                          
+                          <div>
+                            <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الخيار د *</label>
+                            <input type="text" id="answerD" required
+                              style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                              class="w-full px-4 py-3 rounded-lg outline-none"
+                              placeholder="الإجابة الرابعة">
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الإجابة الصحيحة *</label>
+                          <select id="correctAnswer" required
+                            style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                            class="w-full px-4 py-3 rounded-lg outline-none">
+                            <option value="">اختر الإجابة الصحيحة</option>
+                            <option value="A">الخيار أ</option>
+                            <option value="B">الخيار ب</option>
+                            <option value="C">الخيار ج</option>
+                            <option value="D">الخيار د</option>
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label style="color: ${textColor}; font-size: ${baseFontSize}px;" class="block mb-2 font-semibold">الشرح (اختياري)</label>
+                          <textarea id="explanation" rows="3"
+                            style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                            class="w-full px-4 py-3 rounded-lg outline-none"
+                            placeholder="اشرح سبب الإجابة الصحيحة..."></textarea>
+                        </div>
+                        
+                        <button type="submit" id="submitQuestionBtn"
+                          style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 1.125}px;"
+                          class="w-full py-4 rounded-lg font-bold hover:opacity-90 transition-all pulse-glow">
+                          ✅ حفظ السؤال
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+                
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-6">
+                  <div class="flex items-center justify-between mb-4">
+                    <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold">
+                      📝 الأسئلة المضافة (${castleQuestions.length})
+                    </h3>
+                  </div>
+                  
+                  ${castleQuestions.length === 0 ? `
+                    <div class="text-center py-8">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-4 opacity-50">📭</div>
+                      <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لا توجد أسئلة مضافة لهذه المدينة بعد</p>
+                    </div>
+                  ` : `
+                    <div class="space-y-3">
+                      ${castleQuestions.map((q, index) => {
+                        const difficultyEmoji = q.difficulty_level === 'easy' ? '🟢' : q.difficulty_level === 'medium' ? '🟡' : '🔴';
+                        return `
+                          <div style="background-color: ${bgColor};" class="rounded-xl p-4">
+                            <div class="flex items-start justify-between gap-4">
+                              <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                  <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-bold">${index + 1}.</span>
+                                  <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">${q.question_text}</span>
+                                </div>
+                                <div class="flex items-center gap-3 flex-wrap">
+                                  <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">${difficultyEmoji} ${q.difficulty_level}</span>
+                                  <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">🏆 ${q.points_value} نقطة</span>
+                                  <span style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">✅ ${q.correct_answer}</span>
+                                </div>
+                              </div>
+                              <button onclick="deleteQuestion('${q.__backendId}')"
+                                style="background-color: #ef4444; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                                class="px-4 py-2 rounded-lg font-semibold hover:opacity-80 transition-all">
+                                🗑️ حذف
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  `}
+                </div>
+              ` : `
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-8 text-center">
+                  <div style="font-size: ${baseFontSize * 4}px;" class="mb-4">👨‍🏫</div>
+                  <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold mb-2">مرحباً ${currentUser?.full_name || 'أيها المعلم'}!</p>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">اختر مدينة لإضافة الأسئلة التعليمية</p>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+      
+      // 11. لوحة الإدارة
+      else if (currentScreen === 'admin_panel') {
+        const teacherUsers = users.filter(u => u.user_type === 'teacher');
+        const approvedTeachers = teacherUsers.filter(t => t.is_approved);
+        const unusedCodes = teacherCodes.filter(c => !c.is_used);
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-6xl mx-auto">
+              <div class="flex items-center justify-between mb-8 flex-wrap gap-4">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">لوحة الإدارة 👑</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">إدارة المعلمين والصلاحيات</p>
+                </div>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div class="grid md:grid-cols-4 gap-4 mb-8">
+                <div style="background-color: ${cardColor};" class="rounded-xl p-6 text-center">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">👥</div>
+                  <div style="font-size: ${baseFontSize * 2}px; color: ${primaryColor};" class="font-bold mb-2">${users.length}</div>
+                  <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">إجمالي المستخدمين</div>
+                </div>
+                
+                <div style="background-color: ${cardColor};" class="rounded-xl p-6 text-center">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">👨‍🏫</div>
+                  <div style="font-size: ${baseFontSize * 2}px; color: ${secondaryColor};" class="font-bold mb-2">${approvedTeachers.length}</div>
+                  <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">المعلمون المعتمدون</div>
+                </div>
+                
+                <div style="background-color: ${cardColor};" class="rounded-xl p-6 text-center">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">🎟️</div>
+                  <div style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">${unusedCodes.length}</div>
+                  <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">أكواد متاحة</div>
+                </div>
+                
+                <div style="background-color: ${cardColor};" class="rounded-xl p-6 text-center">
+                  <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">📝</div>
+                  <div style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">${questions.length}</div>
+                  <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">الأسئلة</div>
+                </div>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-4">🎫 إنشاء كود تفعيل جديد للمعلم</h3>
+                <form onsubmit="generateTeacherCode(event)" class="flex gap-3">
+                  <input type="number" id="codeCount" min="1" max="10" value="1"
+                    style="background-color: ${bgColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="px-4 py-3 rounded-lg outline-none w-32"
+                    placeholder="عدد">
+                  <button type="submit"
+                    style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                    class="flex-1 py-3 rounded-lg font-bold hover:opacity-90 transition-all">
+                    إنشاء أكواد تفعيل ✨
+                  </button>
+                </form>
+              </div>
+              
+              ${unusedCodes.length > 0 ? `
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                  <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-4">🎟️ أكواد التفعيل المتاحة (${unusedCodes.length})</h3>
+                  <div class="grid md:grid-cols-3 gap-3">
+                    ${unusedCodes.map(code => `
+                      <div style="background-color: ${bgColor};" class="rounded-xl p-4 text-center">
+                        <div style="font-size: ${baseFontSize * 1.5}px; color: ${primaryColor};" class="font-bold mb-2 font-mono">${code.code}</div>
+                        <button onclick="copyCode('${code.code}')"
+                          style="background-color: ${primaryColor}; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                          class="w-full py-2 rounded-lg font-semibold hover:opacity-80 transition-all">
+                          نسخ 📋
+                        </button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-6">
+                <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-4">👨‍🏫 المعلمون المعتمدون (${approvedTeachers.length})</h3>
+                ${approvedTeachers.length === 0 ? `
+                  <div class="text-center py-8">
+                    <div style="font-size: ${baseFontSize * 3}px;" class="mb-4 opacity-50">👨‍🏫</div>
+                    <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لا يوجد معلمون معتمدون</p>
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    ${approvedTeachers.map(teacher => `
+                      <div style="background-color: ${bgColor};" class="rounded-xl p-4">
+                        <div class="flex items-center justify-between gap-4">
+                          <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-2">
+                              <span style="font-size: ${baseFontSize * 1.5}px;">✅</span>
+                              <div>
+                                <div style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold">${teacher.full_name}</div>
+                                <div style="font-size: ${baseFontSize * 0.875}px; color: ${textColor};" class="opacity-70">@${teacher.username}</div>
+                              </div>
+                            </div>
+                            <div class="flex items-center gap-3 flex-wrap">
+                              <span style="font-size: ${baseFontSize * 0.75}px; color: ${textColor};" class="opacity-70">
+                                📅 ${new Date(teacher.created_at || teacher.last_login).toLocaleDateString('ar-SA')}
+                              </span>
+                            </div>
+                          </div>
+                          <button onclick="revokeTeacher('${teacher.__backendId}')"
+                            style="background-color: #ef4444; color: ${textColor}; font-size: ${baseFontSize * 0.875}px;"
+                            class="px-4 py-2 rounded-lg font-semibold hover:opacity-80 transition-all">
+                            إلغاء 🚫
+                          </button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 12. تقرير ولي الأمر
+      else if (currentScreen === 'parent_report') {
+        const studentUsers = users.filter(u => u.user_type === 'student');
+        const selectedStudent = gameState.selectedStudentId ? 
+          users.find(u => u.user_id === gameState.selectedStudentId) : null;
+        
+        content = `
+          <div class="min-h-full p-4" style="background-color: ${bgColor};">
+            <div class="max-w-5xl mx-auto">
+              <div class="flex items-center justify-between mb-8 flex-wrap gap-4">
+                <div>
+                  <h1 style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">تقرير الطالب 👨‍👩‍👧</h1>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">متابعة تقدم ونتائج الطالب</p>
+                </div>
+                <button onclick="logout()"
+                  style="background-color: ${cardColor}; color: ${textColor}; font-size: ${baseFontSize}px;"
+                  class="px-6 py-3 rounded-lg font-semibold hover:opacity-80 transition-all">
+                  تسجيل خروج ⬅️
+                </button>
+              </div>
+              
+              <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                <h3 style="font-size: ${baseFontSize * 1.25}px; color: ${textColor};" class="font-bold mb-4">اختر الطالب</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${studentUsers.length === 0 ? `
+                    <div class="col-span-2 text-center py-8">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-4 opacity-50">👤</div>
+                      <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لا يوجد طلاب مسجلون في النظام</p>
+                    </div>
+                  ` : studentUsers.map(student => `
+                    <button onclick="selectStudentForReport('${student.user_id}')" id="studentBtn${student.user_id}"
+                      style="background-color: ${bgColor}; color: ${textColor}; border-color: ${selectedStudent?.user_id === student.user_id ? primaryColor : 'transparent'}; font-size: ${baseFontSize}px;"
+                      class="p-4 rounded-xl font-semibold hover:opacity-80 transition-all border-2">
+                      <div class="flex items-center gap-3">
+                        <div style="font-size: ${baseFontSize * 2}px;">📚</div>
+                        <div class="text-right">
+                          <div style="font-size: ${baseFontSize * 1.125}px;" class="font-bold">${student.username}</div>
+                          <div style="font-size: ${baseFontSize * 0.875}px;" class="opacity-70">
+                            ${student.grade === 'grade3' ? 'الصف الثالث' : student.grade === 'grade6' ? 'الصف السادس' : student.grade === 'grade9' ? 'الصف التاسع' : 'غير محدد'}
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              
+              ${selectedStudent ? `
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-6 mb-6">
+                  <h3 style="font-size: ${baseFontSize * 1.5}px; color: ${textColor};" class="font-bold mb-6 text-center">
+                    📊 تقرير: ${selectedStudent.username}
+                  </h3>
+                  
+                  <div class="grid md:grid-cols-3 gap-4 mb-6">
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6 text-center">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">🏆</div>
+                      <div style="font-size: ${baseFontSize * 2}px; color: ${primaryColor};" class="font-bold mb-2">${selectedStudent.total_points || 0}</div>
+                      <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">إجمالي النقاط</div>
+                    </div>
+                    
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6 text-center">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">⭐</div>
+                      <div style="font-size: ${baseFontSize * 2}px; color: ${secondaryColor};" class="font-bold mb-2">${selectedStudent.stars_collected || 0}</div>
+                      <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">النجوم المجموعة</div>
+                    </div>
+                    
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6 text-center">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-3">✅</div>
+                      <div style="font-size: ${baseFontSize * 2}px; color: ${textColor};" class="font-bold mb-2">${selectedStudent.skills_mastered || 0}</div>
+                      <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">القلاع المكتملة</div>
+                    </div>
+                  </div>
+                  
+                  <div style="background-color: ${bgColor};" class="rounded-xl p-6 mb-6">
+                    <div class="flex items-center justify-between mb-4">
+                      <h4 style="font-size: ${baseFontSize * 1.25}px; color: ${textColor};" class="font-bold">معلومات عامة</h4>
+                      <div style="background-color: ${primaryColor};" class="px-4 py-2 rounded-full">
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-bold">المستوى ${selectedStudent.current_level || 1}</span>
+                      </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                      <div class="flex items-center justify-between py-2 border-b" style="border-color: ${cardColor};">
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">الصف الدراسي:</span>
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">
+                          ${selectedStudent.grade === 'grade3' ? 'الثالث الابتدائي' : selectedStudent.grade === 'grade6' ? 'السادس الابتدائي' : selectedStudent.grade === 'grade9' ? 'الثالث المتوسط' : 'غير محدد'}
+                        </span>
+                      </div>
+                      
+                      <div class="flex items-center justify-between py-2 border-b" style="border-color: ${cardColor};">
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">الفصل الدراسي:</span>
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">
+                          ${selectedStudent.semester === 'semester1' ? 'الفصل الأول' : selectedStudent.semester === 'semester2' ? 'الفصل الثاني' : 'غير محدد'}
+                        </span>
+                      </div>
+                      
+                      <div class="flex items-center justify-between py-2">
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">آخر دخول:</span>
+                        <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">
+                          ${selectedStudent.last_login ? new Date(selectedStudent.last_login).toLocaleDateString('ar-SA') : 'غير متوفر'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  ${selectedStudent.progress_data && selectedStudent.progress_data !== '{}' ? `
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6">
+                      <h4 style="font-size: ${baseFontSize * 1.25}px; color: ${textColor};" class="font-bold mb-4">📈 تقدم الطالب</h4>
+                      ${(() => {
+                        try {
+                          const progress = JSON.parse(selectedStudent.progress_data);
+                          const completedSkills = progress.completedSkills || [];
+                          
+                          if (completedSkills.length === 0) {
+                            return `
+                              <div class="text-center py-6">
+                                <div style="font-size: ${baseFontSize * 2}px;" class="mb-3 opacity-50">📝</div>
+                                <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لم يكمل الطالب أي قلاع بعد</p>
+                              </div>
+                            `;
+                          }
+                          
+                          return `
+                            <div class="space-y-3">
+                              ${completedSkills.map((skillId, index) => `
+                                <div style="background-color: ${cardColor};" class="rounded-lg p-4 flex items-center gap-3">
+                                  <div style="background-color: ${primaryColor};" class="w-10 h-10 rounded-full flex items-center justify-center">
+                                    <span style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-bold">${index + 1}</span>
+                                  </div>
+                                  <div class="flex-1">
+                                    <div style="font-size: ${baseFontSize}px; color: ${textColor};" class="font-semibold">قلعة مكتملة: ${skillId}</div>
+                                  </div>
+                                  <div style="font-size: ${baseFontSize * 1.5}px;">✅</div>
+                                </div>
+                              `).join('')}
+                            </div>
+                          `;
+                        } catch (e) {
+                          return `
+                            <div class="text-center py-6">
+                              <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لا توجد بيانات متوفرة</p>
+                            </div>
+                          `;
+                        }
+                      })()}
+                    </div>
+                  ` : `
+                    <div style="background-color: ${bgColor};" class="rounded-xl p-6 text-center">
+                      <div style="font-size: ${baseFontSize * 3}px;" class="mb-3 opacity-50">📝</div>
+                      <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-60">لم يبدأ الطالب رحلته التعليمية بعد</p>
+                    </div>
+                  `}
+                </div>
+                
+                <div style="background-color: ${primaryColor}20; border: 2px solid ${primaryColor};" class="rounded-xl p-6 text-center">
+                  <div style="font-size: ${baseFontSize * 2}px;" class="mb-3">💡</div>
+                  <h4 style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold mb-2">نصيحة لولي الأمر</h4>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">
+                    شجع طفلك على المواصلة والتفاعل مع المنصة بشكل يومي. التعلم المستمر هو مفتاح التفوق!
+                  </p>
+                </div>
+              ` : `
+                <div style="background-color: ${cardColor};" class="rounded-2xl p-8 text-center">
+                  <div style="font-size: ${baseFontSize * 4}px;" class="mb-4">👨‍👩‍👧</div>
+                  <p style="font-size: ${baseFontSize * 1.125}px; color: ${textColor};" class="font-bold mb-2">مرحباً ${currentUser?.full_name || 'ولي الأمر'}!</p>
+                  <p style="font-size: ${baseFontSize}px; color: ${textColor};" class="opacity-80">اختر طالباً لمشاهدة تقريره الدراسي</p>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+      
+      app.innerHTML = content;
+      
+      // إعادة ربط الأحداث للشاشات التي تحتاجها
+      if (currentScreen === 'register') {
+        const userTypeSelect = document.getElementById('regUserType');
+        if (userTypeSelect) {
+          userTypeSelect.addEventListener('change', function() {
+            toggleTeacherCode(this.value);
+          });
+        }
+      }
+    }
+
+    // === دوال المعالجة الأساسية ===
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      
+      if (!username || !password) {
+        showToast('الرجاء إدخال اسم المستخدم وكلمة المرور', 'error');
+        return;
+      }
+      
+      // حساب المشرف
+      if (username === 'admin' && password === 'admin123') {
+        currentUser = {
+          username: 'admin',
+          user_type: 'admin',
+          full_name: 'المشرف العام',
+          is_approved: true
+        };
+        currentScreen = 'admin_panel';
+        showToast('مرحباً بك في لوحة الإدارة!', 'success');
+        renderCurrentScreen();
+        return;
+      }
+      
+      // حساب المعلم الاختباري
+      if (username === 'teacher' && password === '123') {
+        currentUser = {
+          username: 'teacher',
+          user_type: 'teacher',
+          full_name: 'معلم تجريبي',
+          is_approved: true,
+          grade: 'grade3'
+        };
+        currentScreen = 'admin';
+        gameState.selectedCity = '';
+        showToast('مرحباً بك أيها المعلم!', 'success');
+        renderCurrentScreen();
+        return;
+      }
+      
+      // حساب الطالب الاختباري
+      if (username === 'user' && password === '123') {
+        currentUser = {
+          username: 'user',
+          user_type: 'student',
+          full_name: 'طالب تجريبي',
+          is_approved: true,
+          grade: 'grade3',
+          semester: 'semester1',
+          total_points: 0,
+          stars_collected: 0,
+          skills_mastered: 0,
+          current_level: 1,
+          progress_data: '{}'
+        };
+        currentScreen = 'setup';
+        gameState = {
+          selectedGrade: '',
+          selectedSemester: '',
+          currentIsland: 'semester1',
+          unlockedCities: ['math'],
+          completedSkills: [],
+          currentQuestionIndex: 0,
+          currentQuestions: [],
+          correctAnswers: 0,
+          selectedAnswer: null,
+          currentCastle: '',
+          currentUnit: '',
+          selectedCity: '',
+          selectedStudentId: ''
+        };
+        showToast('مرحباً بك أيها الطالب!', 'success');
+        renderCurrentScreen();
+        return;
+      }
+      
+      // البحث في قاعدة البيانات
+      const existingUser = users.find(u => u.username === username && u.password === password);
+      
+      if (!existingUser) {
+        showToast('اسم المستخدم أو كلمة المرور غير صحيحة', 'error');
+        return;
+      }
+      
+      // التحقق من الموافقة للمعلمين
+      if (existingUser.user_type === 'teacher' && !existingUser.is_approved) {
+        showToast('حسابك قيد المراجعة. يرجى الانتظار للموافقة', 'error');
+        return;
+      }
+      
+      currentUser = existingUser;
+      existingUser.last_login = new Date().toISOString();
+      
+      if (existingUser.user_type === 'teacher') {
+        currentScreen = 'admin';
+        gameState.selectedCity = '';
+      } else if (existingUser.user_type === 'parent') {
+        currentScreen = 'parent_report';
+        gameState.selectedStudentId = '';
+      } else if (existingUser.user_type === 'admin') {
+        currentScreen = 'admin_panel';
+      } else {
+        currentScreen = 'setup';
+        if (existingUser.grade) {
+          gameState.selectedGrade = existingUser.grade;
+        }
+        if (existingUser.semester) {
+          gameState.selectedSemester = existingUser.semester;
+          gameState.currentIsland = existingUser.semester;
+        }
+        if (existingUser.progress_data && existingUser.progress_data !== '{}') {
+          try {
+            const savedProgress = JSON.parse(existingUser.progress_data);
+            gameState = { ...gameState, ...savedProgress };
+          } catch (e) {
+            console.log('خطأ في تحليل بيانات التقدم');
+          }
+        }
+      }
+      
+      showToast(`مرحباً بك ${existingUser.full_name || existingUser.username}!`, 'success');
+      renderCurrentScreen();
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+      
+      const fullName = document.getElementById('regFullName').value;
+      const username = document.getElementById('regUsername').value;
+      const password = document.getElementById('regPassword').value;
+      const userType = document.getElementById('regUserType').value;
+      
+      if (!fullName || !username || !password || !userType) {
+        showToast('الرجاء إكمال جميع الحقول', 'error');
+        return;
+      }
+      
+      // التحقق من وجود المستخدم
+      const existingUser = users.find(u => u.username === username);
+      if (existingUser) {
+        showToast('اسم المستخدم موجود بالفعل', 'error');
+        return;
+      }
+      
+      // التحقق من كود المعلم
+      let isApproved = true;
+      if (userType === 'teacher') {
+        const teacherCode = document.getElementById('regTeacherCode').value;
+        if (!teacherCode) {
+          showToast('الرجاء إدخال كود التفعيل', 'error');
+          return;
+        }
+        
+        const validCode = teacherCodes.find(c => c.code === teacherCode && !c.is_used);
+        if (!validCode) {
+          showToast('كود التفعيل غير صحيح أو مستخدم مسبقاً', 'error');
+          return;
+        }
+        
+        // تحديث الكود كمستخدم
+        validCode.is_used = true;
+        validCode.created_for = username;
+        await window.dataSdk.update(validCode);
+      }
+      
+      const newUser = {
+        user_id: `user_${Date.now()}`,
+        username,
+        password,
+        full_name: fullName,
+        user_type: userType,
+        is_approved: isApproved,
+        grade: '',
+        semester: '',
+        character_avatar: '',
+        current_island: '',
+        total_points: 0,
+        stars_collected: 0,
+        skills_mastered: 0,
+        current_level: 1,
+        last_login: new Date().toISOString(),
+        progress_data: '{}'
+      };
+      
+      const result = await window.dataSdk.create(newUser);
+      
+      if (result.isOk) {
+        showToast('تم إنشاء الحساب بنجاح! ✅', 'success');
+        setTimeout(() => {
+          currentScreen = 'login';
+          renderCurrentScreen();
+        }, 1500);
+      } else {
+        showToast('فشل إنشاء الحساب. حاول مرة أخرى', 'error');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      currentScreen = 'login';
+      gameState = {
+        selectedGrade: '',
+        selectedSemester: '',
+        currentIsland: 'semester1',
+        unlockedCities: ['math'],
+        completedSkills: [],
+        currentQuestionIndex: 0,
+        currentQuestions: [],
+        correctAnswers: 0,
+        selectedAnswer: null,
+        currentCastle: '',
+        currentUnit: '',
+        selectedCity: '',
+        selectedStudentId: ''
+      };
+      renderCurrentScreen();
+    }
+
+    function goToRegister() {
+      currentScreen = 'register';
+      renderCurrentScreen();
+    }
+
+    function goToLogin() {
+      currentScreen = 'login';
+      renderCurrentScreen();
+    }
+
+    function toggleTeacherCode(userType) {
+      const container = document.getElementById('teacherCodeContainer');
+      if (container) {
+        container.style.display = userType === 'teacher' ? 'block' : 'none';
+      }
+    }
+
+    function selectStudentForReport(studentId) {
+      gameState.selectedStudentId = studentId;
+      renderCurrentScreen();
+    }
+
+    async function generateTeacherCode(event) {
+      event.preventDefault();
+      
+      const count = parseInt(document.getElementById('codeCount').value);
+      
+      if (count < 1 || count > 10) {
+        showToast('يمكن إنشاء من 1 إلى 10 أكواد فقط', 'error');
+        return;
+      }
+      
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      
+      for (let i = 0; i < count; i++) {
+        let code = '';
+        for (let j = 0; j < 8; j++) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        
+        const newCode = {
+          code_id: `code_${Date.now()}_${i}`,
+          code: code,
+          is_used: false,
+          created_for: '',
+          created_at: new Date().toISOString()
+        };
+        
+        await window.dataSdk.create(newCode);
+      }
+      
+      showToast(`تم إنشاء ${count} كود بنجاح! ✅`, 'success');
+      document.getElementById('codeCount').value = '1';
+      renderCurrentScreen();
+    }
+
+    function copyCode(code) {
+      navigator.clipboard.writeText(code).then(() => {
+        showToast(`تم نسخ الكود: ${code}`, 'success');
+      }).catch(() => {
+        // طريقة بديلة
+        const tempInput = document.createElement('textarea');
+        tempInput.value = code;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        showToast(`تم نسخ الكود: ${code}`, 'success');
+      });
+    }
+
+    async function revokeTeacher(teacherId) {
+      const teacher = users.find(u => u.__backendId === teacherId);
+      if (!teacher) return;
+      
+      teacher.is_approved = false;
+      const result = await window.dataSdk.update(teacher);
+      
+      if (result.isOk) {
+        showToast('تم إلغاء صلاحية المعلم', 'success');
+        renderCurrentScreen();
+      } else {
+        showToast('فشل إلغاء الصلاحية', 'error');
+      }
+    }
+
+    function changeAdminGrade(newGrade) {
+      if (!currentUser) return;
+      
+      currentUser.grade = newGrade;
+      gameState.selectedCity = '';
+      
+      const userToUpdate = users.find(u => u.username === currentUser.username && u.user_type === 'teacher');
+      if (userToUpdate) {
+        userToUpdate.grade = newGrade;
+        window.dataSdk.update(userToUpdate);
+      }
+      
+      renderCurrentScreen();
+    }
+
+    function selectGradeAndContinue(grade) {
+      gameState.selectedGrade = grade;
+      currentScreen = 'semester';
+      renderCurrentScreen();
+    }
+
+    function selectSemesterAndContinue(semester) {
+      gameState.selectedSemester = semester;
+      gameState.currentIsland = semester;
+      currentScreen = 'subjects';
+      renderCurrentScreen();
+    }
+
+    function backToGrade() {
+      currentScreen = 'setup';
+      renderCurrentScreen();
+    }
+
+    function backToSemester() {
+      currentScreen = 'semester';
+      renderCurrentScreen();
+    }
+
+    function backToSubjects() {
+      currentScreen = 'subjects';
+      renderCurrentScreen();
+    }
+
+    function backToCastle() {
+      currentScreen = 'castle';
+      renderCurrentScreen();
+    }
+
+    function selectSubject(cityId) {
+      gameState.currentCastle = cityId;
+      currentScreen = 'castle';
+      renderCurrentScreen();
+    }
+
+    function selectCityForAdmin(cityId) {
+      gameState.selectedCity = cityId;
+      renderCurrentScreen();
+    }
+
+    function toggleBulkForm() {
+      const container = document.getElementById('bulkFormContainer');
+      container.classList.toggle('open');
+    }
+
+    function toggleSingleForm() {
+      const container = document.getElementById('singleFormContent');
+      const arrow = document.getElementById('singleFormArrow');
+      container.classList.toggle('open');
+      arrow.textContent = container.classList.contains('open') ? '▲' : '▼';
+    }
+
+    async function processBulkQuestions(event) {
+      event.preventDefault();
+      
+      const unitId = document.getElementById('bulkUnitId').value;
+      const bulkText = document.getElementById('bulkQuestionsText').value;
+      
+      if (!unitId || !bulkText.trim()) {
+        showToast('الرجاء اختيار القلعة وإدخال الأسئلة', 'error');
+        return;
+      }
+      
+      const submitBtn = document.getElementById('processBulkBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'جاري المعالجة...';
+      
+      try {
+        const parsedQuestions = parseBulkQuestions(bulkText, unitId);
+        
+        if (parsedQuestions.length === 0) {
+          showToast('لم يتم العثور على أسئلة بالتنسيق الصحيح', 'error');
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🔄 معالجة وإضافة الأسئلة';
+          return;
+        }
+        
+        for (const q of parsedQuestions) {
+          const newQuestion = {
+            question_id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            question_text: q.text,
+            question_type: 'multiple_choice',
+            skill_id: unitId,
+            city_id: gameState.selectedCity,
+            difficulty_level: q.difficulty || 'medium',
+            answer_a: q.options.a,
+            answer_b: q.options.b,
+            answer_c: q.options.c,
+            answer_d: q.options.d,
+            correct_answer: q.correctAnswer,
+            explanation: q.explanation || '',
+            points_value: q.points || 10,
+            created_by: currentUser.username,
+            created_at: new Date().toISOString()
+          };
+          
+          await window.dataSdk.create(newQuestion);
+        }
+        
+        showToast(`تم إضافة ${parsedQuestions.length} سؤال بنجاح! ✅`, 'success');
+        document.getElementById('bulkQuestionForm').reset();
+        renderCurrentScreen();
+        
+      } catch (error) {
+        showToast('حدث خطأ في معالجة الأسئلة', 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '🔄 معالجة وإضافة الأسئلة';
+      }
+    }
+
+    function parseBulkQuestions(text, unitId) {
+      const questions = [];
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+      
+      let currentQuestion = null;
+      
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        
+        const questionMatch = line.match(/^(?:السؤال\s*\d*\s*[:：.\-)]?|س\s*\d*\s*[:：.\-)]?|\d+\s*[:：.\-)])\s*(.+)/) || 
+                            (line.includes('؟') && !line.match(/^[أابجدABCD]/) && currentQuestion === null ? { 1: line } : null);
+        
+        if (questionMatch) {
+          if (currentQuestion && currentQuestion.text && Object.keys(currentQuestion.options).length === 4 && currentQuestion.correctAnswer) {
+            questions.push(currentQuestion);
+          }
+          
+          const questionText = (questionMatch[1] || line).trim();
+          currentQuestion = {
+            text: questionText,
+            options: {},
+            correctAnswer: '',
+            difficulty: 'medium',
+            points: 10,
+            explanation: ''
+          };
+          continue;
+        }
+        
+        const optionMatch = line.match(/^([أابجدABCD])\s*[)）.\-:：]\s*(.+)/) ||
+                           line.match(/^([أابجدABCD])\s+(.+)/);
+        
+        if (optionMatch && currentQuestion) {
+          let key = optionMatch[1];
+          const arabicToEnglish = { 'أ': 'A', 'ا': 'A', 'ب': 'B', 'ج': 'C', 'د': 'D' };
+          key = arabicToEnglish[key] || key.toUpperCase();
+          currentQuestion.options[key.toLowerCase()] = optionMatch[2].trim();
+          continue;
+        }
+        
+        const answerMatch = line.match(/^(?:الإجابة|الاجابة|الجواب|الحل|صح)\s*[:：]?\s*([أابجدABCD])/i) ||
+                           line.match(/^(?:correct|answer)\s*[:：]?\s*([ABCD])/i);
+        
+        if (answerMatch && currentQuestion) {
+          let answer = answerMatch[1];
+          const arabicToEnglish = { 'أ': 'A', 'ا': 'A', 'ب': 'B', 'ج': 'C', 'د': 'D' };
+          currentQuestion.correctAnswer = (arabicToEnglish[answer] || answer).toUpperCase();
+          continue;
+        }
+        
+        const explanationMatch = line.match(/^(?:الشرح|التوضيح|التفسير)\s*[:：]\s*(.+)/);
+        if (explanationMatch && currentQuestion) {
+          currentQuestion.explanation = explanationMatch[1].trim();
+          continue;
+        }
+      }
+      
+      if (currentQuestion && currentQuestion.text && Object.keys(currentQuestion.options).length === 4 && currentQuestion.correctAnswer) {
+        questions.push(currentQuestion);
+      }
+      
+      const validQuestions = questions.filter(q => {
+        return q.text && 
+               q.options.a && q.options.b && q.options.c && q.options.d && 
+               q.correctAnswer &&
+               ['A', 'B', 'C', 'D'].includes(q.correctAnswer);
+      });
+      
+      validQuestions.forEach((q, index) => {
+        const totalQuestions = validQuestions.length;
+        if (index < totalQuestions / 3) {
+          q.difficulty = 'easy';
+        } else if (index < (totalQuestions * 2) / 3) {
+          q.difficulty = 'medium';
+        } else {
+          q.difficulty = 'hard';
+        }
+        q.points = 10;
+      });
+      
+      return validQuestions;
+    }
+
+    async function addQuestion(event) {
+      event.preventDefault();
+      
+      const submitBtn = document.getElementById('submitQuestionBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'جاري الحفظ...';
+      
+      const newQuestion = {
+        question_id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        question_text: document.getElementById('questionText').value,
+        question_type: 'multiple_choice',
+        skill_id: document.getElementById('unitId').value,
+        city_id: gameState.selectedCity,
+        difficulty_level: document.getElementById('difficultyLevel').value,
+        answer_a: document.getElementById('answerA').value,
+        answer_b: document.getElementById('answerB').value,
+        answer_c: document.getElementById('answerC').value,
+        answer_d: document.getElementById('answerD').value,
+        correct_answer: document.getElementById('correctAnswer').value,
+        explanation: document.getElementById('explanation').value || '',
+        points_value: parseInt(document.getElementById('pointsValue').value),
+        created_by: currentUser.username,
+        created_at: new Date().toISOString()
+      };
+      
+      const result = await window.dataSdk.create(newQuestion);
+      
+      if (result.isOk) {
+        showToast('تم إضافة السؤال بنجاح! ✅', 'success');
+        document.getElementById('questionForm').reset();
+        renderCurrentScreen();
+      } else {
+        showToast('فشل إضافة السؤال. حاول مرة أخرى', 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✅ حفظ السؤال';
+      }
+    }
+
+    async function deleteQuestion(backendId) {
+      const questionToDelete = questions.find(q => q.__backendId === backendId);
+      if (!questionToDelete) return;
+      
+      const result = await window.dataSdk.delete(questionToDelete);
+      
+      if (result.isOk) {
+        showToast('تم حذف السؤال بنجاح', 'success');
+        renderCurrentScreen();
+      } else {
+        showToast('فشل حذف السؤال', 'error');
+      }
+    }
+
+    function startUnit(unitId) {
+      const unitQuestions = questions.filter(q => q.skill_id === unitId && q.city_id === gameState.currentCastle);
+      
+      if (unitQuestions.length === 0) {
+        showToast('لا توجد أسئلة لهذه القلعة', 'info');
+        return;
+      }
+      
+      gameState.currentUnit = unitId;
+      currentScreen = 'lesson';
+      renderCurrentScreen();
+    }
+
+    function startChallenge() {
+      const unitQuestions = questions.filter(q => q.skill_id === gameState.currentUnit && q.city_id === gameState.currentCastle);
+      
+      // إذا لم تكن هناك أسئلة حقيقية، أنشئ أسئلة اختبارية
+      if (unitQuestions.length === 0) {
+        const testQuestions = [
+          {
+            question_text: "ما ناتج جمع ٨ + ٥؟",
+            answer_a: "١١",
+            answer_b: "١٢",
+            answer_c: "١٣",
+            answer_d: "١٤",
+            correct_answer: "C",
+            points_value: 10,
+            difficulty_level: "easy",
+            explanation: "٨ + ٥ = ١٣"
+          },
+          {
+            question_text: "ما العدد الذي يلي ٩٩؟",
+            answer_a: "٩٨",
+            answer_b: "١٠٠",
+            answer_c: "١٠١",
+            answer_d: "١١٠",
+            correct_answer: "B",
+            points_value: 10,
+            difficulty_level: "easy",
+            explanation: "بعد ٩٩ يأتي ١٠٠"
+          },
+          {
+            question_text: "ما ناتج طرح ١٥ - ٧؟",
+            answer_a: "٦",
+            answer_b: "٧",
+            answer_c: "٨",
+            answer_d: "٩",
+            correct_answer: "C",
+            points_value: 10,
+            difficulty_level: "easy",
+            explanation: "١٥ - ٧ = ٨"
+          }
+        ];
+        
+        gameState.currentQuestions = testQuestions;
+      } else {
+        gameState.currentQuestions = unitQuestions.sort(() => Math.random() - 0.5);
+      }
+      
+      gameState.currentQuestionIndex = 0;
+      gameState.correctAnswers = 0;
+      gameState.selectedAnswer = null;
+      
+      currentScreen = 'challenge';
+      renderCurrentScreen();
+    }
+
+    function selectAnswer(answerKey) {
+      gameState.selectedAnswer = answerKey;
+      const primaryColor = window.elementSdk?.config?.primary_action_color || defaultConfig.primary_action_color;
+      
+      ['A', 'B', 'C', 'D'].forEach(key => {
+        const btn = document.getElementById(`answerBtn${key}`);
+        if (btn) {
+          btn.style.borderColor = key === answerKey ? primaryColor : 'transparent';
+        }
+      });
+      
+      const submitBtn = document.getElementById('submitAnswerBtn');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        submitBtn.style.opacity = '1';
+      }
+    }
+
+    function submitAnswer() {
+      if (!gameState.selectedAnswer) return;
+      
+      const currentQ = gameState.currentQuestions[gameState.currentQuestionIndex];
+      
+      if (gameState.selectedAnswer === currentQ.correct_answer) {
+        gameState.correctAnswers++;
+        showToast('إجابة صحيحة! 🎉', 'success');
+      } else {
+        showToast(`خطأ! الإجابة الصحيحة: ${currentQ.correct_answer}`, 'error');
+      }
+      
+      setTimeout(() => {
+        gameState.currentQuestionIndex++;
+        gameState.selectedAnswer = null;
+        
+        if (gameState.currentQuestionIndex >= gameState.currentQuestions.length) {
+          if (!gameState.completedSkills.includes(gameState.currentUnit)) {
+            gameState.completedSkills.push(gameState.currentUnit);
+            
+            // تحديث بيانات المستخدم
+            if (currentUser && currentUser.user_type === 'student') {
+              currentUser.skills_mastered = (currentUser.skills_mastered || 0) + 1;
+              currentUser.total_points = (currentUser.total_points || 0) + 
+                (gameState.currentQuestions.reduce((sum, q) => sum + (q.points_value || 0), 0) * 
+                (gameState.correctAnswers / gameState.currentQuestions.length));
+              currentUser.stars_collected = (currentUser.stars_collected || 0) + 
+                Math.floor(gameState.correctAnswers / gameState.currentQuestions.length * 3);
+              
+              currentUser.progress_data = JSON.stringify(gameState);
+              window.dataSdk.update(currentUser);
+            }
+          }
+          currentScreen = 'results';
+        }
+        
+        renderCurrentScreen();
+      }, 1500);
+    }
+
+    function retryUnit() {
+      currentScreen = 'lesson';
+      renderCurrentScreen();
+    }
+
+    // === جعل الدوال متاحة عالمياً ===
+    window.handleLogin = handleLogin;
+    window.handleRegister = handleRegister;
+    window.logout = logout;
+    window.goToRegister = goToRegister;
+    window.goToLogin = goToLogin;
+    window.toggleTeacherCode = toggleTeacherCode;
+    window.selectStudentForReport = selectStudentForReport;
+    window.generateTeacherCode = generateTeacherCode;
+    window.copyCode = copyCode;
+    window.revokeTeacher = revokeTeacher;
+    window.changeAdminGrade = changeAdminGrade;
+    window.selectGradeAndContinue = selectGradeAndContinue;
+    window.selectSemesterAndContinue = selectSemesterAndContinue;
+    window.backToGrade = backToGrade;
+    window.backToSemester = backToSemester;
+    window.backToSubjects = backToSubjects;
+    window.backToCastle = backToCastle;
+    window.selectSubject = selectSubject;
+    window.selectCityForAdmin = selectCityForAdmin;
+    window.toggleBulkForm = toggleBulkForm;
+    window.toggleSingleForm = toggleSingleForm;
+    window.processBulkQuestions = processBulkQuestions;
+    window.addQuestion = addQuestion;
+    window.deleteQuestion = deleteQuestion;
+    window.startUnit = startUnit;
+    window.startChallenge = startChallenge;
+    window.selectAnswer = selectAnswer;
+    window.submitAnswer = submitAnswer;
+    window.retryUnit = retryUnit;
+
+    // بدء التطبيق
+    init();
+  </script>
+</body>
+</html>
